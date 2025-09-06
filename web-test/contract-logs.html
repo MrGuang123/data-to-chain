@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfoContract 日志监听器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            background-color: #fafafa;
+        }
+        .section h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #e9ecef;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .logs {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        .log-entry {
+            margin-bottom: 10px;
+            padding: 10px;
+            background-color: white;
+            border-left: 4px solid #28a745;
+            border-radius: 3px;
+        }
+        .log-time {
+            color: #6c757d;
+            font-size: 12px;
+        }
+        .log-data {
+            font-family: monospace;
+            color: #333;
+            margin-top: 5px;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .status.connected {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .clear-btn {
+            background-color: #dc3545;
+        }
+        .clear-btn:hover {
+            background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 InfoContract 智能合约交互</h1>
+
+        <div id="status" class="status disconnected">
+            未连接到钱包
+        </div>
+
+        <!-- 合约配置 -->
+        <div class="section">
+            <h3>📝 合约配置</h3>
+            <div class="form-group">
+                <label for="contractAddress">合约地址:</label>
+                <input type="text" id="contractAddress" placeholder="请输入合约地址 (0x...)">
+            </div>
+            <button onclick="initContract()">连接合约</button>
+        </div>
+
+        <!-- 合约操作 -->
+        <div class="section">
+            <h3>⚡ 合约操作</h3>
+
+            <div style="display: flex; gap: 20px; margin-bottom: 20px;">
+                <div style="flex: 1;">
+                    <label for="nameInput">姓名:</label>
+                    <input type="text" id="nameInput" placeholder="请输入姓名">
+                </div>
+                <div style="flex: 1;">
+                    <label for="ageInput">年龄:</label>
+                    <input type="number" id="ageInput" placeholder="请输入年龄">
+                </div>
+            </div>
+
+            <button onclick="setInfo()" id="setInfoBtn" disabled>设置信息</button>
+            <button onclick="getInfo()" id="getInfoBtn" disabled>获取信息</button>
+            <button onclick="sayHi()" id="sayHiBtn" disabled>问好</button>
+
+            <div id="operationResult" class="result" style="display: none;"></div>
+        </div>
+
+        <!-- 事件日志监听 -->
+        <div class="section">
+            <h3>📊 事件日志监听</h3>
+            <button onclick="startListening()" id="startListenBtn" disabled>开始监听日志</button>
+            <button onclick="stopListening()" id="stopListenBtn" disabled>停止监听</button>
+            <button onclick="clearLogs()" class="clear-btn">清空日志</button>
+            <button onclick="getHistoryLogs()" id="historyBtn" disabled>获取历史日志</button>
+
+            <div id="logCount" style="margin: 10px 0; font-weight: bold;">
+                日志数量: <span id="logCountValue">0</span>
+            </div>
+
+            <div id="logs" class="logs">
+                <div style="text-align: center; color: #6c757d; padding: 20px;">
+                    等待日志事件...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { ethers } from './node_modules/ethers/dist/ethers.min.js';
+
+        // 从artifacts文件直接引用ABI
+        let contractAbi;
+        let contract;
+        let provider;
+        let signer;
+        let eventListener;
+        let logCount = 0;
+
+        // 加载合约ABI
+        async function loadContractAbi() {
+            try {
+                const response = await fetch('../artifacts/contracts/InfoContract.sol/InfoContract.json');
+                const contractData = await response.json();
+                contractAbi = contractData.abi;
+                console.log('✅ ABI 加载成功:', contractAbi);
+            } catch (error) {
+                console.error('❌ 加载 ABI 失败:', error);
+                showResult('operationResult', `加载 ABI 失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 初始化钱包连接
+        async function connectWallet() {
+            try {
+                if (typeof window.ethereum === 'undefined') {
+                    throw new Error('请安装 MetaMask 钱包');
+                }
+
+                provider = new ethers.BrowserProvider(window.ethereum);
+                
+                // 请求连接钱包
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                signer = await provider.getSigner();
+                
+                const address = await signer.getAddress();
+                const network = await provider.getNetwork();
+                
+                document.getElementById('status').className = 'status connected';
+                document.getElementById('status').textContent = `已连接: ${address.slice(0, 6)}...${address.slice(-4)} (Chain ID: ${network.chainId})`;
+                
+                console.log('✅ 钱包连接成功:', address);
+                return true;
+            } catch (error) {
+                console.error('❌ 钱包连接失败:', error);
+                showResult('operationResult', `钱包连接失败: ${error.message}`, 'error');
+                return false;
+            }
+        }
+
+        // 初始化合约
+        window.initContract = async function() {
+            const contractAddress = document.getElementById('contractAddress').value.trim();
+            
+            if (!contractAddress) {
+                alert('请输入合约地址');
+                return;
+            }
+
+            if (!ethers.isAddress(contractAddress)) {
+                alert('请输入有效的合约地址');
+                return;
+            }
+
+            try {
+                // 连接钱包
+                const walletConnected = await connectWallet();
+                if (!walletConnected) return;
+
+                // 加载ABI
+                if (!contractAbi) {
+                    await loadContractAbi();
+                }
+
+                // 创建合约实例
+                contract = new ethers.Contract(contractAddress, contractAbi, signer);
+                
+                // 启用按钮
+                document.getElementById('setInfoBtn').disabled = false;
+                document.getElementById('getInfoBtn').disabled = false;
+                document.getElementById('sayHiBtn').disabled = false;
+                document.getElementById('startListenBtn').disabled = false;
+                document.getElementById('historyBtn').disabled = false;
+
+                showResult('operationResult', `✅ 合约连接成功!\n地址: ${contractAddress}`, 'success');
+                console.log('✅ 合约初始化成功');
+
+            } catch (error) {
+                console.error('❌ 合约初始化失败:', error);
+                showResult('operationResult', `❌ 合约初始化失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 设置信息
+        window.setInfo = async function() {
+            const name = document.getElementById('nameInput').value.trim();
+            const age = document.getElementById('ageInput').value.trim();
+
+            if (!name || !age) {
+                alert('请输入姓名和年龄');
+                return;
+            }
+
+            try {
+                showResult('operationResult', '正在发送交易...', 'info');
+                
+                const tx = await contract.setInfo(name, parseInt(age));
+                showResult('operationResult', `交易已发送: ${tx.hash}\n等待确认...`, 'info');
+                
+                const receipt = await tx.wait();
+                showResult('operationResult', `✅ 交易成功!\nTx Hash: ${receipt.hash}\nGas Used: ${receipt.gasUsed.toString()}`, 'success');
+                
+                console.log('✅ setInfo 交易成功:', receipt);
+            } catch (error) {
+                console.error('❌ setInfo 失败:', error);
+                showResult('operationResult', `❌ 设置信息失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 获取信息
+        window.getInfo = async function() {
+            try {
+                showResult('operationResult', '正在查询...', 'info');
+                
+                const [name, age] = await contract.getInfo();
+                showResult('operationResult', `✅ 查询成功!\n姓名: ${name}\n年龄: ${age.toString()}`, 'success');
+                
+                console.log('✅ getInfo 查询成功:', { name, age: age.toString() });
+            } catch (error) {
+                console.error('❌ getInfo 失败:', error);
+                showResult('operationResult', `❌ 获取信息失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 问好
+        window.sayHi = async function() {
+            try {
+                showResult('operationResult', '正在调用...', 'info');
+                
+                const greeting = await contract.sayHi();
+                showResult('operationResult', `✅ 调用成功!\n返回: ${greeting}`, 'success');
+                
+                console.log('✅ sayHi 调用成功:', greeting);
+            } catch (error) {
+                console.error('❌ sayHi 失败:', error);
+                showResult('operationResult', `❌ 问好失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 开始监听日志
+        window.startListening = function() {
+            if (!contract) {
+                alert('请先连接合约');
+                return;
+            }
+
+            if (eventListener) {
+                alert('已在监听中');
+                return;
+            }
+
+            try {
+                // 监听 Instructor 事件
+                eventListener = contract.on('Instructor', (name, age, event) => {
+                    logCount++;
+                    updateLogCount();
+                    
+                    const logEntry = {
+                        timestamp: new Date().toLocaleString(),
+                        blockNumber: event.log.blockNumber,
+                        transactionHash: event.log.transactionHash,
+                        name: name,
+                        age: age.toString()
+                    };
+                    
+                    addLogEntry(logEntry);
+                    console.log('📊 新事件:', logEntry);
+                });
+
+                document.getElementById('startListenBtn').disabled = true;
+                document.getElementById('stopListenBtn').disabled = false;
+                
+                showResult('operationResult', '✅ 开始监听 Instructor 事件...', 'success');
+                console.log('✅ 开始监听事件');
+                
+            } catch (error) {
+                console.error('❌ 开始监听失败:', error);
+                showResult('operationResult', `❌ 开始监听失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 停止监听日志
+        window.stopListening = function() {
+            if (eventListener && contract) {
+                contract.off('Instructor', eventListener);
+                eventListener = null;
+                
+                document.getElementById('startListenBtn').disabled = false;
+                document.getElementById('stopListenBtn').disabled = true;
+                
+                showResult('operationResult', '✅ 已停止监听事件', 'success');
+                console.log('✅ 停止监听事件');
+            }
+        }
+
+        // 获取历史日志
+        window.getHistoryLogs = async function() {
+            if (!contract) {
+                alert('请先连接合约');
+                return;
+            }
+
+            try {
+                showResult('operationResult', '正在查询历史日志...', 'info');
+                
+                // 获取最近1000个区块的日志
+                const currentBlock = await provider.getBlockNumber();
+                const fromBlock = Math.max(0, currentBlock - 1000);
+                
+                const filter = contract.filters.Instructor();
+                const logs = await contract.queryFilter(filter, fromBlock, 'latest');
+                
+                showResult('operationResult', `✅ 查询到 ${logs.length} 条历史日志`, 'success');
+                
+                // 显示历史日志
+                for (const log of logs) {
+                    logCount++;
+                    const logEntry = {
+                        timestamp: new Date().toLocaleString(),
+                        blockNumber: log.blockNumber,
+                        transactionHash: log.transactionHash,
+                        name: log.args.name,
+                        age: log.args.age.toString(),
+                        isHistory: true
+                    };
+                    
+                    addLogEntry(logEntry);
+                }
+                
+                updateLogCount();
+                console.log('✅ 历史日志查询成功:', logs);
+                
+            } catch (error) {
+                console.error('❌ 查询历史日志失败:', error);
+                showResult('operationResult', `❌ 查询历史日志失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 清空日志
+        window.clearLogs = function() {
+            document.getElementById('logs').innerHTML = '<div style="text-align: center; color: #6c757d; padding: 20px;">等待日志事件...</div>';
+            logCount = 0;
+            updateLogCount();
+        }
+
+        // 添加日志条目
+        function addLogEntry(logEntry) {
+            const logsContainer = document.getElementById('logs');
+            
+            // 如果是第一条日志，清空占位符
+            if (logsContainer.children.length === 1 && logsContainer.children[0].textContent.includes('等待日志事件')) {
+                logsContainer.innerHTML = '';
+            }
+            
+            const logDiv = document.createElement('div');
+            logDiv.className = 'log-entry';
+            logDiv.innerHTML = `
+                <div class="log-time">
+                    ${logEntry.isHistory ? '📜 历史' : '🔥 实时'} | ${logEntry.timestamp} | 区块: ${logEntry.blockNumber}
+                </div>
+                <div class="log-data">
+                    <strong>姓名:</strong> ${logEntry.name}<br>
+                    <strong>年龄:</strong> ${logEntry.age}<br>
+                    <strong>交易哈希:</strong> ${logEntry.transactionHash}
+                </div>
+            `;
+            
+            // 新日志插入到顶部
+            logsContainer.insertBefore(logDiv, logsContainer.firstChild);
+        }
+
+        // 更新日志数量
+        function updateLogCount() {
+            document.getElementById('logCountValue').textContent = logCount;
+        }
+
+        // 显示结果
+        function showResult(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            element.style.display = 'block';
+            element.textContent = message;
+            
+            // 根据类型设置样式
+            element.style.backgroundColor = type === 'error' ? '#f8d7da' : 
+                                          type === 'success' ? '#d4edda' : '#d1ecf1';
+            element.style.color = type === 'error' ? '#721c24' : 
+                                 type === 'success' ? '#155724' : '#0c5460';
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('load', async function() {
+            console.log('🚀 页面加载完成');
+            
+            // 预加载ABI
+            await loadContractAbi();
+            
+            // 检查钱包
+            if (typeof window.ethereum !== 'undefined') {
+                console.log('✅ 检测到 MetaMask');
+            } else {
+                showResult('operationResult', '❌ 请安装 MetaMask 钱包', 'error');
+            }
+        });
+
+    </script>
+</body>
+</html>

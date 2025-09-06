@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-90278f54a2876bf7633018757faf3ff94f7926a6",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/InfoContract.sol": "project/contracts/InfoContract.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/InfoContract.sol": {
+        "content": "// SPDX-License-Identifier: UNLICENSED\npragma solidity ^0.8.28;\n\ncontract InfoContract {\n  string name;\n  uint256 age;\n\n  event Instructor(string name, uint256 age);\n\n  function setInfo(string memory _name, uint256 _age) public {\n    name = _name;\n    age = _age;\n    emit Instructor(name, age);\n  }\n\n  function sayHi() public pure returns (string memory) {\n    return 'Hello World!';\n  }\n  function getInfo() public view returns (string memory, uint256) {\n    return (name, age);\n  }\n}\n"
+      }
+    }
+  }
+}

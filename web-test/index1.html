@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>调用钱包</title>
+</head>
+<body>
+    <script>
+        if(typeof window.ethereum === undefined) {
+            if(provider?.isMetaMask) {
+
+            }
+            return;
+        }
+
+        try {
+            // 获取账户
+            const accounts = await window.ethereum.request({
+                method: 'eth_requestAccounts'
+            });
+            const address = accounts[0];
+
+            console.log(address);
+
+            // 获取余额
+            const balance = await window.ethereum.request({
+                method: 'eth_getBalance',
+                params: [address, 'latest']
+            });
+            const balanceInEth = parseFloat(balance) / 1e18;
+
+            console.log(balance);
+            // 可以将获取的结果用HTML展示
+     
+        } catch (error) {
+            console.error(error);
+        }
+    </script>
+</body>
+</html>

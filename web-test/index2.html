@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>合约调用</title>
+</head>
+<body>
+    <script>
+        const provider = new ethers.BrowserProvider(window.ethereum);
+        const activeWallet = wallet.connect(provider);
+        const signer = await provider.getSigner();
+        
+        $.getJSON('http://127.0.0.1:8545/artifacts/contracts/InfoContract.sol/InfoContract.json', async function(data) {
+            const contract = new ethers.Contract(data.networks[5701].address, data.abi, signer);
+            const name = await contract.getName();
+            console.log(name);
+        });
+    </script>
+</body>
+</html>

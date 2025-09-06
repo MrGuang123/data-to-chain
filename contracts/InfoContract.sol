@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: UNLICENSED
+pragma solidity ^0.8.28;
+
+contract InfoContract {
+  string name;
+  uint256 age;
+
+  event Instructor(string indexed name, uint256 indexed age);
+
+  function setInfo(string memory _name, uint256 _age) public {
+    name = _name;
+    age = _age;
+    emit Instructor(name, age);
+  }
+
+  function sayHi() public pure returns (string memory) {
+    return 'Hello World!';
+  }
+  function getInfo() public view returns (string memory, uint256) {
+    return (name, age);
+  }
+}
